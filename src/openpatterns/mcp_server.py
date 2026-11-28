@@ -17,13 +17,16 @@ from .core import OHLCV
 from .scan import available_patterns, scan
 
 try:
-    from mcp.server.fastmcp import FastMCP
-except ImportError as e:  # pragma: no cover
-    raise SystemExit(
-        "The MCP server needs the 'mcp' package: pip install openpatterns[mcp]"
-    ) from e
+    from mcp.server.mcpserver import MCPServer as _Server  # mcp >= 2
+except ImportError:  # pragma: no cover
+    try:
+        from mcp.server.fastmcp import FastMCP as _Server  # mcp 1.x
+    except ImportError as e:
+        raise SystemExit(
+            "The MCP server needs the 'mcp' package: pip install openpatterns[mcp]"
+        ) from e
 
-app = FastMCP(
+app = _Server(
     "openpatterns",
     instructions=(
         "Candlestick and chart pattern detection on OHLCV bars you supply. "

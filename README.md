@@ -36,10 +36,22 @@ Agents bring their own bars — the engine never touches market data, so there i
 
 ```
 pip install -e .[mcp]
-python -m openpatterns.mcp_server
+openpatterns-mcp          # or: python -m openpatterns.mcp_server
 ```
 
-Tools: `list_patterns`, `detect(bars, patterns?, order?)`, `detect_csv(csv_text, ...)`.
+Tools: `list_patterns`, `detect(bars, patterns?, order?)`, `detect_csv(csv_text, ...)`. Works with the `mcp` SDK v1 (FastMCP) and v2 (MCPServer).
+
+Claude Desktop / Claude Code config snippet:
+
+```json
+{
+  "mcpServers": {
+    "openpatterns": {
+      "command": "openpatterns-mcp"
+    }
+  }
+}
+```
 
 ## Patterns
 
