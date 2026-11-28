@@ -11,7 +11,20 @@ license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{ name = "openpatterns contributors" }]
 keywords = ["technical-analysis", "candlestick", "chart-patterns", "trading", "no-repaint"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Typing :: Typed",
+]
 dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://github.com/VijenderSB/openpatterns"
+Repository = "https://github.com/VijenderSB/openpatterns"
+Issues = "https://github.com/VijenderSB/openpatterns/issues"
 
 [project.optional-dependencies]
 pandas = ["pandas>=2.0"]
