@@ -43,9 +43,11 @@ Tools: `list_patterns`, `detect(bars, patterns?, order?)`, `detect_csv(csv_text,
 
 ## Patterns
 
-**Candlesticks (21):** doji, dragonfly_doji, gravestone_doji, hammer, inverted_hammer, hanging_man, shooting_star, marubozu, spinning_top, bullish_engulfing, bearish_engulfing, bullish_harami, bearish_harami, piercing_line, dark_cloud_cover, tweezer_top, tweezer_bottom, morning_star, evening_star, three_white_soldiers, three_black_crows.
+**Candlesticks (55):** the doji family (doji, dragonfly, gravestone, long_legged, rickshaw_man, tristar ×2, doji_star ×2, morning/evening_doji_star, harami_cross ×2, abandoned_baby ×2), hammer family (hammer, inverted_hammer, hanging_man, shooting_star), body patterns (marubozu, closing_marubozu, spinning_top, high_wave, belt_hold ×2, kicking ×2), two-bar reversals (engulfing ×2, harami ×2, piercing_line, dark_cloud_cover, tweezer top/bottom, matching_low, homing_pigeon, on_neck, in_neck, thrusting, separating_lines ×2), and multi-bar structures (morning/evening_star, three_white_soldiers, three_black_crows, three_inside/outside up & down, upside/downside_tasuki_gap, stick_sandwich, rising/falling_three_methods). Run `openpatterns.available_patterns()` for the exact registry keys.
 
-**Chart patterns (7):** double_top, double_bottom, head_and_shoulders, inverse_head_and_shoulders, ascending_triangle, descending_triangle, symmetrical_triangle.
+**Chart patterns (13):** double_top, double_bottom, head_and_shoulders, inverse_head_and_shoulders, ascending_triangle, descending_triangle, symmetrical_triangle, bull_flag, bear_flag, bull_pennant, bear_pennant, rising_wedge, falling_wedge.
+
+**Hit rates:** [HITRATES.md](HITRATES.md) publishes per-pattern historical hit rates on real crypto OHLCV, regenerated with `scripts/hitrates.py` (entries at each signal's `confirmed_at` close — no lookahead; descriptive statistics, not advice).
 
 ## The frozen rule spec
 
@@ -76,7 +78,7 @@ Swing points come from `rolling_pivots(data, order)` — a pivot at bar *i* is o
 
 ## Roadmap
 
-- Historical per-pattern hit-rate tables published with the repo (the trust move)
-- More chart patterns: flags/pennants, wedges, rounding, cup-and-handle; trendline & S/R detection
+- More chart patterns: rounding, cup-and-handle; trendline & support/resistance detection
 - Streaming/incremental detection via directional-change pivots
-- Remaining candlestick set (toward TA-Lib's 61)
+- Hit-rate tables on equities (EOD) alongside crypto
+- Confidence scoring and liquidity filters for scanning

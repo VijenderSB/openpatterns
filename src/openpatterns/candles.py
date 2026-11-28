@@ -33,6 +33,9 @@ TINY_SHADOW = 0.10    # shadow <= TINY_SHADOW * bar range
 NEAR_EDGE = 0.05      # marubozu: shadows <= NEAR_EDGE * range
 TWEEZER_TOL = 0.001   # highs/lows equal within 0.1%
 PIERCE_MIN = 0.5      # piercing/dark-cloud midpoint penetration
+LEG_SHADOW = 0.25     # long-legged/rickshaw: each shadow >= LEG_SHADOW * bar range
+NEAR_MID = 0.10       # rickshaw man: body midpoint within NEAR_MID * range of range center
+NECK_PEN = 0.15       # in-neck: close penetrates at most NECK_PEN of the prior body
 
 
 class _Ctx:
@@ -171,6 +174,83 @@ def _spinning_top(x: _Ctx, i: int):
     return None
 
 
+def _marubozu_shape(x: _Ctx, i: int) -> bool:
+    """Both shadows within NEAR_EDGE of the bar range."""
+    return bool(x.upper[i] <= NEAR_EDGE * x.rng[i] and x.lower[i] <= NEAR_EDGE * x.rng[i])
+
+
+def _btop(x: _Ctx, i: int) -> float:
+    """Top of the real body."""
+    return float(max(x.o[i], x.c[i]))
+
+
+def _bbot(x: _Ctx, i: int) -> float:
+    """Bottom of the real body."""
+    return float(min(x.o[i], x.c[i]))
+
+
+def _long_legs(x: _Ctx, i: int) -> bool:
+    """Doji whose range dwarfs avg_body and whose shadows are both long."""
+    a = x.avg_body[i]
+    return bool(
+        x.is_doji(i)
+        and not np.isnan(a) and a > 0 and x.rng[i] >= LONG_BODY * a
+        and x.upper[i] >= LEG_SHADOW * x.rng[i]
+        and x.lower[i] >= LEG_SHADOW * x.rng[i]
+    )
+
+
+@_rule("long_legged_doji", 1)
+def _long_legged_doji(x: _Ctx, i: int):
+    if _long_legs(x, i):
+        return Direction.NEUTRAL
+    return None
+
+
+@_rule("rickshaw_man", 1)
+def _rickshaw_man(x: _Ctx, i: int):
+    mid_body = (x.o[i] + x.c[i]) / 2
+    mid_rng = (x.h[i] + x.l[i]) / 2
+    if _long_legs(x, i) and abs(mid_body - mid_rng) <= NEAR_MID * x.rng[i]:
+        return Direction.NEUTRAL
+    return None
+
+
+@_rule("high_wave", 1)
+def _high_wave(x: _Ctx, i: int):
+    if not x.is_doji(i) and x.short_body(i) \
+            and x.upper[i] >= LONG_SHADOW * x.body[i] \
+            and x.lower[i] >= LONG_SHADOW * x.body[i]:
+        return Direction.NEUTRAL
+    return None
+
+
+@_rule("bullish_belt_hold", 1)
+def _bull_belt_hold(x: _Ctx, i: int):
+    if x.bull[i] and x.long_body(i) and x.lower[i] <= NEAR_EDGE * x.rng[i] \
+            and x.downtrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_belt_hold", 1)
+def _bear_belt_hold(x: _Ctx, i: int):
+    if x.bear[i] and x.long_body(i) and x.upper[i] <= NEAR_EDGE * x.rng[i] \
+            and x.uptrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("closing_marubozu", 1)
+def _closing_marubozu(x: _Ctx, i: int):
+    if x.long_body(i):
+        if x.bull[i] and x.upper[i] <= NEAR_EDGE * x.rng[i]:
+            return Direction.BULLISH
+        if x.bear[i] and x.lower[i] <= NEAR_EDGE * x.rng[i]:
+            return Direction.BEARISH
+    return None
+
+
 # -------------------------------------------------------------- two bars
 @_rule("bullish_engulfing", 2)
 def _bull_engulf(x: _Ctx, i: int):
@@ -245,6 +325,129 @@ def _tweezer_bottom(x: _Ctx, i: int):
     return None
 
 
+@_rule("bullish_harami_cross", 2)
+def _bull_harami_cross(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.long_body(j) and x.is_doji(i) \
+            and _bbot(x, i) > x.c[j] and _btop(x, i) < x.o[j] and x.downtrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_harami_cross", 2)
+def _bear_harami_cross(x: _Ctx, i: int):
+    j = i - 1
+    if x.bull[j] and x.long_body(j) and x.is_doji(i) \
+            and _bbot(x, i) > x.o[j] and _btop(x, i) < x.c[j] and x.uptrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("bullish_doji_star", 2)
+def _bull_doji_star(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.long_body(j) and x.is_doji(i) \
+            and _btop(x, i) < x.c[j] and x.downtrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_doji_star", 2)
+def _bear_doji_star(x: _Ctx, i: int):
+    j = i - 1
+    if x.bull[j] and x.long_body(j) and x.is_doji(i) \
+            and _bbot(x, i) > x.c[j] and x.uptrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("matching_low", 2)
+def _matching_low(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.long_body(j) and x.bear[i] \
+            and abs(x.c[i] - x.c[j]) <= TWEEZER_TOL * max(abs(x.c[j]), 1e-12) \
+            and x.downtrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("homing_pigeon", 2)
+def _homing_pigeon(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.long_body(j) and x.bear[i] \
+            and x.o[i] < x.o[j] and x.c[i] > x.c[j] and x.downtrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("on_neck", 2)
+def _on_neck(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.long_body(j) and x.bull[i] and x.o[i] < x.l[j] \
+            and abs(x.c[i] - x.l[j]) <= TWEEZER_TOL * max(abs(x.l[j]), 1e-12) \
+            and x.downtrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("in_neck", 2)
+def _in_neck(x: _Ctx, i: int):
+    j = i - 1
+    pen = (x.c[i] - x.c[j]) / max(x.body[j], 1e-12)
+    if x.bear[j] and x.long_body(j) and x.bull[i] and x.o[i] < x.l[j] \
+            and 0.0 <= pen <= NECK_PEN and x.downtrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("thrusting", 2)
+def _thrusting(x: _Ctx, i: int):
+    j = i - 1
+    pen = (x.c[i] - x.c[j]) / max(x.body[j], 1e-12)
+    if x.bear[j] and x.long_body(j) and x.bull[i] and x.o[i] < x.c[j] \
+            and NECK_PEN < pen < PIERCE_MIN and x.downtrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("bullish_separating_lines", 2)
+def _bull_sep_lines(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.bull[i] and x.long_body(i) \
+            and abs(x.o[i] - x.o[j]) <= TWEEZER_TOL * max(abs(x.o[j]), 1e-12) \
+            and x.lower[i] <= NEAR_EDGE * x.rng[i] and x.uptrend[i]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_separating_lines", 2)
+def _bear_sep_lines(x: _Ctx, i: int):
+    j = i - 1
+    if x.bull[j] and x.bear[i] and x.long_body(i) \
+            and abs(x.o[i] - x.o[j]) <= TWEEZER_TOL * max(abs(x.o[j]), 1e-12) \
+            and x.upper[i] <= NEAR_EDGE * x.rng[i] and x.downtrend[i]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("bullish_kicking", 2)
+def _bull_kicking(x: _Ctx, i: int):
+    j = i - 1
+    if x.bear[j] and x.bull[i] and x.long_body(j) and x.long_body(i) \
+            and _marubozu_shape(x, j) and _marubozu_shape(x, i) and x.l[i] > x.h[j]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_kicking", 2)
+def _bear_kicking(x: _Ctx, i: int):
+    j = i - 1
+    if x.bull[j] and x.bear[i] and x.long_body(j) and x.long_body(i) \
+            and _marubozu_shape(x, j) and _marubozu_shape(x, i) and x.h[i] < x.l[j]:
+        return Direction.BEARISH
+    return None
+
+
 # ------------------------------------------------------------ three bars
 @_rule("morning_star", 3)
 def _morning_star(x: _Ctx, i: int):
@@ -288,6 +491,169 @@ def _crows(x: _Ctx, i: int):
     if ok and x.c[b] < x.c[a] and x.c[i] < x.c[b] \
             and x.o[b] < x.o[a] and x.o[i] < x.o[b] \
             and x.o[b] > x.c[a] and x.o[i] > x.c[b]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("morning_doji_star", 3)
+def _morning_doji_star(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    mid_a = (x.o[a] + x.c[a]) / 2
+    if x.bear[a] and x.long_body(a) and x.is_doji(b) \
+            and _btop(x, b) < x.c[a] \
+            and x.bull[i] and x.c[i] > mid_a and x.downtrend[i - 1]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("evening_doji_star", 3)
+def _evening_doji_star(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    mid_a = (x.o[a] + x.c[a]) / 2
+    if x.bull[a] and x.long_body(a) and x.is_doji(b) \
+            and _bbot(x, b) > x.c[a] \
+            and x.bear[i] and x.c[i] < mid_a and x.uptrend[i - 1]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("bullish_abandoned_baby", 3)
+def _bull_abandoned_baby(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bear[a] and x.long_body(a) and x.is_doji(b) \
+            and x.h[b] < x.l[a] and x.bull[i] and x.l[i] > x.h[b] \
+            and x.downtrend[i - 1]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_abandoned_baby", 3)
+def _bear_abandoned_baby(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bull[a] and x.long_body(a) and x.is_doji(b) \
+            and x.l[b] > x.h[a] and x.bear[i] and x.h[i] < x.l[b] \
+            and x.uptrend[i - 1]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("three_inside_up", 3)
+def _three_inside_up(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bear[a] and x.long_body(a) and x.bull[b] \
+            and x.o[b] > x.c[a] and x.c[b] < x.o[a] \
+            and x.bull[i] and x.c[i] > x.c[b] and x.c[i] > x.o[a] \
+            and x.downtrend[i - 1]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("three_inside_down", 3)
+def _three_inside_down(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bull[a] and x.long_body(a) and x.bear[b] \
+            and x.o[b] < x.c[a] and x.c[b] > x.o[a] \
+            and x.bear[i] and x.c[i] < x.c[b] and x.c[i] < x.o[a] \
+            and x.uptrend[i - 1]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("three_outside_up", 3)
+def _three_outside_up(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bear[a] and x.bull[b] and x.o[b] <= x.c[a] and x.c[b] >= x.o[a] \
+            and x.body[b] > x.body[a] \
+            and x.bull[i] and x.c[i] > x.c[b] and x.downtrend[i - 1]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("three_outside_down", 3)
+def _three_outside_down(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bull[a] and x.bear[b] and x.o[b] >= x.c[a] and x.c[b] <= x.o[a] \
+            and x.body[b] > x.body[a] \
+            and x.bear[i] and x.c[i] < x.c[b] and x.uptrend[i - 1]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("bullish_tristar", 3)
+def _bull_tristar(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if all(x.is_doji(k) for k in (a, b, i)) \
+            and _btop(x, b) < _bbot(x, a) and _btop(x, b) < _bbot(x, i) \
+            and x.downtrend[a]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("bearish_tristar", 3)
+def _bear_tristar(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if all(x.is_doji(k) for k in (a, b, i)) \
+            and _bbot(x, b) > _btop(x, a) and _bbot(x, b) > _btop(x, i) \
+            and x.uptrend[a]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("upside_tasuki_gap", 3)
+def _upside_tasuki(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bull[a] and x.bull[b] and _bbot(x, b) > _btop(x, a) \
+            and x.bear[i] and x.o[b] < x.o[i] < x.c[b] \
+            and _btop(x, a) < x.c[i] < _bbot(x, b) and x.uptrend[a]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("downside_tasuki_gap", 3)
+def _downside_tasuki(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bear[a] and x.bear[b] and _btop(x, b) < _bbot(x, a) \
+            and x.bull[i] and x.c[b] < x.o[i] < x.o[b] \
+            and _btop(x, b) < x.c[i] < _bbot(x, a) and x.downtrend[a]:
+        return Direction.BEARISH
+    return None
+
+
+@_rule("stick_sandwich", 3)
+def _stick_sandwich(x: _Ctx, i: int):
+    a, b = i - 2, i - 1
+    if x.bear[a] and x.bull[b] and x.l[b] > x.c[a] and x.bear[i] \
+            and abs(x.c[i] - x.c[a]) <= TWEEZER_TOL * max(abs(x.c[a]), 1e-12) \
+            and x.downtrend[a]:
+        return Direction.BULLISH
+    return None
+
+
+# ------------------------------------------------------------- five bars
+@_rule("rising_three_methods", 5)
+def _rising_three(x: _Ctx, i: int):
+    a = i - 4
+    if x.bull[a] and x.long_body(a) and x.uptrend[a] \
+            and all(x.short_body(k)
+                    and _btop(x, k) <= x.h[a] and _bbot(x, k) >= x.l[a]
+                    for k in (i - 3, i - 2, i - 1)) \
+            and x.c[i - 1] < x.c[i - 3] \
+            and x.bull[i] and x.long_body(i) and x.o[i] > x.c[i - 1] \
+            and x.c[i] > x.c[a]:
+        return Direction.BULLISH
+    return None
+
+
+@_rule("falling_three_methods", 5)
+def _falling_three(x: _Ctx, i: int):
+    a = i - 4
+    if x.bear[a] and x.long_body(a) and x.downtrend[a] \
+            and all(x.short_body(k)
+                    and _btop(x, k) <= x.h[a] and _bbot(x, k) >= x.l[a]
+                    for k in (i - 3, i - 2, i - 1)) \
+            and x.c[i - 1] > x.c[i - 3] \
+            and x.bear[i] and x.long_body(i) and x.o[i] < x.c[i - 1] \
+            and x.c[i] < x.c[a]:
         return Direction.BEARISH
     return None
 
