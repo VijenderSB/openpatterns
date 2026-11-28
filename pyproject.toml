@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openpatterns"
+version = "0.1.0"
+description = "Permissively-licensed candlestick and chart pattern detection engine with no-repaint (confirmed_at) semantics"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "openpatterns contributors" }]
+keywords = ["technical-analysis", "candlestick", "chart-patterns", "trading", "no-repaint"]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+mcp = ["mcp>=1.2"]
+dev = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openpatterns"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
