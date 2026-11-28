@@ -1,6 +1,14 @@
 # openpatterns
 
+[![PyPI](https://img.shields.io/pypi/v/openpatterns)](https://pypi.org/project/openpatterns/)
+[![CI](https://github.com/VijenderSB/openpatterns/actions/workflows/ci.yml/badge.svg)](https://github.com/VijenderSB/openpatterns/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **Candlestick and chart pattern detection with no-repaint semantics.** Apache-2.0.
+
+```
+pip install openpatterns
+```
 
 Most pattern detectors repaint: a zigzag pivot isn't knowable until price has already moved away from it, so patterns appear in history that were never tradable in real time — and backtests built on them are fiction. `openpatterns` makes the lifecycle explicit on every detection:
 

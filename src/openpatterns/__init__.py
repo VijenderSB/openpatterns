@@ -6,7 +6,7 @@ from .candles import CANDLE_PATTERNS, detect_candles
 from .chart_patterns import CHART_PATTERNS, detect_chart_patterns
 from .scan import available_patterns, scan
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "OHLCV", "Detection", "Direction", "Status", "Pivot",
